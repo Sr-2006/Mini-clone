@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🌐 Web Crawler & Mini Search Engine</title>
+  <meta name="description" content="Multithreaded web crawler and mini search engine with real-time crawl logs, keyword search, and SkillMap analytics." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════ HEADER ═══ -->
+  <header class="app-header">
+    <div class="header-left">
+      <div class="header-icon">🌐</div>
+      <div>
+        <h1 class="header-title">Web Crawler <span class="amp">&amp;</span> Mini Search Engine</h1>
+        <p class="header-sub">Multithreaded · OOP · BFS · Inverted Index</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div id="status-indicator" class="status-dot idle"></div>
+      <span id="status-text" class="status-text">Ready</span>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════ CONTROL PANEL ═══ -->
+  <section class="control-panel">
+    <!-- Row 1: Presets -->
+    <div class="presets-row">
+      <div class="field-group">
+        <label class="field-label" for="portal-preset">Portal Preset</label>
+        <select id="portal-preset" class="select-input">
+          <option value="">Custom</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="scan-preset">Scan Preset</label>
+        <select id="scan-preset" class="select-input">
+          <option value="">Custom</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Row 2: Input fields -->
+    <div class="fields-row">
+      <div class="field-group flex-grow">
+        <label class="field-label" for="seed-url">🔗 Seed URL</label>
+        <input id="seed-url" type="url" class="text-input"
+               value="https://en.wikipedia.org/wiki/Python_(programming_language)"
+               placeholder="https://example.com" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="max-depth">📐 Max Depth</label>
+        <input id="max-depth" type="number" class="text-input narrow" value="2" min="1" max="10" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="max-pages">📄 Max Pages</label>
+        <input id="max-pages" type="number" class="text-input narrow" value="50" min="1" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="num-workers">⚙️ Workers</label>
+        <input id="num-workers" type="number" class="text-input narrow" value="5" min="1" max="10" />
+      </div>
+    </div>
+
+    <!-- Row 3: Options & buttons -->
+    <div class="options-btn-row">
+      <div class="checkboxes">
+        <label class="checkbox-label">
+          <input type="checkbox" id="strict-domain" checked />
+          <span class="checkbox-custom"></span>
+          Restrict to same domain
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="filter-irrelevant" checked />
+          <span class="checkbox-custom"></span>
+          Filter low-value pages
+        </label>
+      </div>
+      <div class="btn-group">
+        <button id="btn-start" class="btn btn-green" onclick="startCrawl()">
+          <span class="btn-icon">▶</span> Start Crawling
+        </button>
+        <button id="btn-stop" class="btn btn-red" onclick="stopCrawl()" disabled>
+          <span class="btn-icon">⏹</span> Stop Crawling
+        </button>
+        <button id="btn-reset" class="btn btn-slate" onclick="resetData()">
+          <span class="btn-icon">🔄</span> Reset Data
+        </button>
+        <button id="btn-save" class="btn btn-teal" onclick="saveIndex()">
+          <span class="btn-icon">💾</span> Save Index
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════════ TABS ═══ -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" data-tab="crawler" onclick="switchTab('crawler')">
+      🕷️ Crawler &amp; Search
+    </button>
+    <button class="tab-btn" data-tab="skillmap" onclick="switchTab('skillmap')">
+      ⚡ SkillMap
+    </button>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════ CRAWLER TAB ═══ -->
+  <div id="tab-crawler" class="tab-content active">
+    <div class="split-pane">
+
+      <!-- Log Panel -->
+      <div class="panel log-panel">
+        <div class="panel-header">
+          <span class="panel-title">📋 Crawl Log</span>
+          <button class="icon-btn" onclick="clearLog()" title="Clear log">✕</button>
+        </div>
+        <div id="crawl-log" class="log-area" aria-live="polite" aria-label="Crawl log output"></div>
+      </div>
+
+      <!-- Search Panel -->
+      <div class="panel search-panel">
+        <div class="panel-header">
+          <span class="panel-title">🔍 Search Engine</span>
+        </div>
+
+        <div class="search-input-row">
+          <input id="search-query" type="text" class="text-input search-box"
+                 placeholder="Enter keywords…"
+                 onkeydown="if(event.key==='Enter') doSearch()" />
+          <button class="btn btn-accent" onclick="doSearch()">Search</button>
+        </div>
+
+        <p id="result-count" class="result-count">No search yet.</p>
+
+        <div id="search-results" class="results-list" role="listbox" aria-label="Search results"></div>
+
+        <div class="url-detail-label">Selected URL:</div>
+        <div id="url-detail" class="url-detail"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ SKILLMAP TAB ═══ -->
+  <div id="tab-skillmap" class="tab-content" style="display:none">
+
+    <!-- Stats header -->
+    <div class="sm-header">
+      <div class="sm-title-block">
+        <div class="sm-title">⚡ SkillMap</div>
+        <div class="sm-subtitle">Real-time skill demand from live job crawls</div>
+      </div>
+      <div class="sm-stats">
+        <div class="stat-card">
+          <div id="stat-jobs" class="stat-value cyan">—</div>
+          <div class="stat-label">Jobs Indexed</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-roles" class="stat-value green">—</div>
+          <div class="stat-label">Roles</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-skills" class="stat-value amber">—</div>
+          <div class="stat-label">Skills</div>
+        </div>
+        <div class="stat-card">
+          <div id="stat-top" class="stat-value white">—</div>
+          <div class="stat-label">Top Skill</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sm-body">
+      <!-- Left controls -->
+      <div class="sm-left">
+        <div class="sm-section-label">ANALYZE ROLE</div>
+        <label class="field-label" for="role-input">Role name</label>
+        <div class="role-input-row">
+          <input id="role-input" list="role-datalist" type="text"
+                 class="text-input" placeholder="e.g. Software Engineer"
+                 onkeydown="if(event.key==='Enter') analyzeRole()" />
+          <datalist id="role-datalist"></datalist>
+        </div>
+        <button class="btn btn-cyan full-width" onclick="analyzeRole()" style="margin-top:10px">
+          🔍 Analyze Skills
+        </button>
+        <p id="sm-status" class="sm-status">Ready.</p>
+
+        <div class="sm-section-label" style="margin-top:20px">QUICK ROLES</div>
+        <div id="role-presets" class="role-pills"></div>
+      </div>
+
+      <!-- Right charts -->
+      <div class="sm-right">
+        <div class="chart-tab-bar">
+          <button id="chart-tab-demand" class="chart-tab active" onclick="switchChartTab('demand')">
+            📊 Skill Demand
+          </button>
+          <button id="chart-tab-cooc" class="chart-tab" onclick="switchChartTab('cooc')">
+            🕸 Co-Occurrence Map
+          </button>
+          <button class="chart-tab refresh-btn" onclick="refreshSkillmap()" title="Refresh stats">
+            ↻
+          </button>
+        </div>
+
+        <div id="chart-demand" class="chart-pane active">
+          <div class="chart-role-info">
+            <span id="chart-role-label">Select a role and click Analyze</span>
+            <span id="chart-count-label" class="chart-count"></span>
+          </div>
+          <div class="bar-chart-wrapper">
+            <canvas id="bar-canvas" class="bar-canvas"></canvas>
+          </div>
+        </div>
+
+        <div id="chart-cooc" class="chart-pane" style="display:none">
+          <div class="chart-role-info">
+            <span>Skills that appear together in the same job description</span>
+          </div>
+          <div class="cooc-wrapper">
+            <svg id="cooc-svg" class="cooc-svg"></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ STATUS BAR ═══ -->
+  <footer class="status-bar">
+    <span id="footer-status" class="footer-status">Ready — Enter a seed URL and click Start Crawling.</span>
+    <div class="footer-right">
+      <span id="footer-adaptive" class="footer-adaptive"></span>
+      <span id="footer-stats" class="footer-stats">Pages crawled: 0 | Keywords indexed: 0</span>
+    </div>
+  </footer>
+
+  <!-- Toast notifications -->
+  <div id="toast-container"></div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
